@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Tabletop RPG Loot Generator</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            text-align: center;
+            padding: 20px;
+        }
+        select, input, button {
+            padding: 8px;
+            margin: 5px;
+        }
+        .common { color: gray; }
+        .uncommon { color: green; }
+        .rare { color: goldenrod; font-weight: bold; }
+        #result {
+            margin-top: 20px;
+            font-size: 16px;
+        }
+    </style>
+</head>
+<body>
+
+<h2>Loot Generator</h2>
+
+<label>Environment:</label>
+<select id="environment">
+    <option value="tundra">Tundra</option>
+    <option value="desert">Desert</option>
+    <option value="forest">Forest</option>
+</select><br>
+
+<label>Special Item:</label>
+<select id="itemModifier">
+    <option value="none">None</option>
+    <option value="Lucky Charm">Lucky Charm</option>
+    <option value="Cursed Idol">Cursed Idol</option>
+    <option value="Treasure Map">Treasure Map</option>
+</select><br>
+
+<label>Weather:</label>
+<select id="weather">
+    <option value="clear">Clear</option>
+    <option value="rain">Rain</option>
+</select><br>
+
+<label>Time of Day:</label>
+<select id="time">
+    <option value="day">Day</option>
+    <option value="night">Night</option>
+</select><br>
+
+<label>Characters:</label>
+<select id="characters">
+    <option value="single">Single Character</option>
+    <option value="multiple">Multiple Characters</option>
+</select><br>
+
+<label>Skill Level (0–5):</label>
+<input type="number" id="skillLevel" value="0" min="0" max="5"><br>
+
+<label>Number of Items:</label>
+<input type="number" id="amount" value="1" min="1" max="20"><br><br>
+
+<button onclick="generateLoot()">Generate Loot</button>
+
+<div id="result"></div>
+
+<script>
+const lootTables = {
+    tundra: [
+        { name: "Ice Crystal", rarity: "common", weight: 60 },
+        { name: "Frozen Fur", rarity: "uncommon", weight: 30 },
+        { name: "Ancient Relic", rarity: "rare", weight: 10 }
+    ],
+    desert: [
+        { name: "Sandstone", rarity: "common", weight: 60 },
+        { name: "Cactus Fiber", rarity: "uncommon", weight: 30 },
+        { name: "Sun Amulet", rarity: "rare", weight: 10 }
+    ],
+    forest: [
+        { name: "Wood Log", rarity: "common", weight: 40 },
+        { name: "Berry", rarity: "common", weight: 30 },
+        { name: "Worm", rarity: "common", weight: 20 },
+        { name: "Snail", rarity: "uncommon", weight: 10 },
+        { name: "Forest Relic", rarity: "rare", weight: 5 }
+    ]
+};
+
+const itemModifiers = {
+    none: 1.0,
+    "Lucky Charm": 1.5,
+    "Cursed Idol": 0.5,
+    "Treasure Map": 2.0
+};
+
+const characterModifier = {
+    single: 1.0,
+    multiple: 1.4
+};
+
+const timeModifier = {
+    day: 1.0,
+    night: 1.3
+};
+
+const weatherModifiers = {
+    forest: {
+        rain: {
+            Worm: 2.5,
+            Snail: 3.0
+        }
+    }
+};
+
+function rollLoot(environment, rareMultiplier, weather, usedRares) {
+    let pool = [];
+
+    lootTables[environment].forEach(item => {
+        if (item.rarity === "rare" && usedRares.has(item.name)) return;
+
+        let weight = item.weight;
+
+        if (item.rarity === "rare") {
+            weight *= rareMultiplier;
+        }
+
+        if (
+            weatherModifiers[environment] &&
+            weatherModifiers[environment][weather] &&
+            weatherModifiers[environment][weather][item.name]
+        ) {
+            weight *= weatherModifiers[environment][weather][item.name];
+        }
+
+        pool.push({ ...item, weight });
+    });
+
+    let total = pool.reduce((s, i) => s + i.weight, 0);
+    let roll = Math.random() * total;
+
+    for (let item of pool) {
+        if (roll < item.weight) return item;
+        roll -= item.weight;
+    }
+}
+
+function generateLoot() {
+    const env = document.getElementById("environment").value;
+    const itemMod = document.getElementById("itemModifier").value;
+    const weather = document.getElementById("weather").value;
+    const time = document.getElementById("time").value;
+    const chars = document.getElementById("characters").value;
+    const skill = parseInt(document.getElementById("skillLevel").value);
+    const amount = parseInt(document.getElementById("amount").value);
+
+    let rareMultiplier =
+        itemModifiers[itemMod] *
+        characterModifier[chars] *
+        timeModifier[time] *
+        (1 + skill * 0.15);
+
+    let results = [];
+    let usedRares = new Set();
+
+    for (let i = 0; i < amount; i++) {
+        let item = rollLoot(env, rareMultiplier, weather, usedRares);
+        if (item.rarity === "rare") usedRares.add(item.name);
+        results.push(item);
+    }
+
+    document.getElementById("result").innerHTML =
+        "<strong>You found:</strong><br>" +
+        results.map(i =>
+            `<span class="${i.rarity}">${i.name} (${i.rarity})</span>`
+        ).join("<br>");
+}
+</script>
+
+</body>
+</html>
